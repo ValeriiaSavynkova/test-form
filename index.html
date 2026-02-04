@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="uk">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Реквізити</title>
+
+    <!-- Telegram WebApp JS -->
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+
+    <style>
+      body { font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; margin: 16px; }
+      h2 { margin: 0 0 12px; font-size: 18px; }
+      label { display: block; font-size: 13px; margin: 12px 0 6px; opacity: .85; }
+      input { width: 100%; padding: 10px 12px; font-size: 16px; border: 1px solid rgba(0,0,0,.15); border-radius: 10px; box-sizing: border-box; }
+      .hint { margin-top: 10px; font-size: 12px; opacity: .7; }
+      .err { margin-top: 10px; font-size: 13px; color: #b00020; display:none; }
+      .ok { margin-top: 10px; font-size: 13px; color: #0a7b34; display:none; }
+      .row { margin-top: 4px; }
+    </style>
+  </head>
+
+  <body>
+    <h2>Будь ласка, заповніть реквізити</h2>
+
+    <div class="row">
+      <label for="company_name">Назва компанії</label>
+      <input id="company_name" autocomplete="organization" placeholder='Напр. ТОВ "Компанія"' />
+    </div>
+
+    <div class="row">
+      <label for="account_number">Номер рахунку</label>
+      <input id="account_number" placeholder="Напр. UA1234567890..." />
+    </div>
+
+    <div class="row">
+      <label for="phone_number">Номер телефону</label>
+      <input id="phone_number" autocomplete="tel" placeholder="Напр. +380XXXXXXXXX" />
+    </div>
+
+    <div class="row">
+      <label for="edrpou">ЄДРПОУ</label>
+      <input id="edrpou" inputmode="numeric" placeholder="8 цифр" />
+    </div>
+
+    <div id="err" class="err"></div>
+    <div id="ok" class="ok">Дані відправлено ✅ Можна закривати.</div>
+
+    <div class="hint">
+      Після натискання кнопки “Надіслати” дані прийдуть у бот як <code>web_app_data</code>.
+    </div>
+
+    <script>
+      const tg = window.Telegram?.WebApp;
+
+      // 1) Инициализация WebApp
+      if (tg) {
+        tg.ready();
+        tg.expand();
+
+        // Можно использовать MainButton вместо своей HTML-кнопки (UX нативный)
+        tg.MainButton.setText("Надіслати");
+        tg.MainButton.show();
+
+        tg.onEvent("mainButtonClicked", submitForm);
+      } else {
+        // Если открыли не из Telegram — покажем fallback кнопку
+        const btn = document.createElement("button");
+        btn.textContent = "Надіслати";
+        btn.style.cssText = "margin-top:14px;padding:10px 14px;border-radius:10px;border:1px solid rgba(0,0,0,.15);background:#fff;font-size:16px;";
+        btn.onclick = submitForm;
+        document.body.appendChild(btn);
+      }
+
+      function showError(msg) {
+        const el = document.getElementById("err");
+        el.textContent = msg;
+        el.style.display = "block";
+        document.getElementById("ok").style.display = "none";
+      }
+
+      function showOk() {
+        document.getElementById("err").style.display = "none";
+        document.getElementById("ok").style.display = "block";
+      }
+
+      function getVal(id) {
+        return String(document.getElementById(id).value || "").trim();
+      }
+
+      function submitForm() {
+        const data = {
+          company_name: getVal("company_name"),
+          account_number: getVal("account_number"),
+          phone_number: getVal("phone_number"),
+          edrpou: getVal("edrpou"),
+
+          // полезно добавить мета-инфо
+          submitted_at: new Date().toISOString(),
+        };
+
+        // 2) Валидация (простая)
+        if (!data.company_name) return showError("Вкажіть назву компанії.");
+        if (!data.account_number) return showError("Вкажіть номер рахунку.");
+        if (!data.phone_number) return showError("Вкажіть номер телефону.");
+        if (!data.edrpou) return showError("Вкажіть ЄДРПОУ.");
+        if (!/^\d{8}$/.test(data.edrpou)) return showError("ЄДРПОУ має містити рівно 8 цифр.");
+
+        // 3) Отправка в бот
+        // sendData принимает строку — обычно это JSON.stringify(...)
+        if (tg && typeof tg.sendData === "function") {
+          tg.sendData(JSON.stringify(data));
+          showOk();
+
+          // Можно закрыть WebApp через секунду
+          setTimeout(() => tg.close(), 800);
+        } else {
+          console.log("Would send to bot:", data);
+          showOk();
+        }
+      }
+    </script>
+  </body>
+</html>
